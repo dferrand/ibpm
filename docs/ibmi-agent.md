@@ -1,23 +1,21 @@
 # IBM i agent prototype (V7R3)
 
-Build in library IBPM using TOBi (makei build). The RPG programs currently use qualified calls to IBPM/IBPMUDP; do not change the target library without changing those calls.
+Build with TOBi in library IBPM. No automatic exit registration.
 
-## Test transport
-Start the collector on a reachable management interface (IBPM_UDP_BIND). UDP port 5514. From IBM i:
+## Configuration
+Register IBPM/IBPMEXIT at QIBM_A1A_TAPE_INF / MEDI0100 using an unused program number, on a test partition only. Example:
+
 ```cl
-CALL PGM(IBPM/SWTEST) PARM('192.0.2.10')
+ADDEXITPGM EXITPNT(QIBM_A1A_TAPE_INF) FORMAT(MEDI0100) +
+ PGMNBR(100) PGM(IBPM/IBPMEXIT) +
+ PGMDTA(37 *CALC 'HOST=192.0.2.10;PORT=5514')
 ```
-Replace the documentation IP with your collector IP. A successful local send is not confirmation of receipt. Check server events. Use an isolated network; messages are unauthenticated.
 
-## BRMS callback
-IBM i 7.3 BRMS manual SC41-5345 pp.391-392:
-https://www.ibm.com/docs/ssw_ibm_i_73/rzai8/sc415345.pdf
+HOST is required (IPv4); PORT defaults to 5514; AGENT defaults to the native IBM i system name via QWCRSSTS SSTS0100. Explicit AGENT overrides the default. No environment variables. Use CCSID 37 for this prototype. One registration of IBPM/IBPMEXIT is supported; duplicate or invalid registrations suppress events. IBPMCFG reads EXTI0200 using QUSRTVEI on each invocation, with bounded continuation and offset validation.
 
-MEDI0100: 300 bytes, length at 0, operation at 4, volume at 5, device at 22, device type at 32, VOL1 at 36, HDR1 at 116, HDR2 at 196. Output operation O only. The manual also says the exit is used at the beginning of tape access; do not infer completion. HDR1 file identifier is not necessarily a library name.
+The callback derives a provisional run identifier from qualified job identity and date; separate backups in the same job/day may share it. Real session boundaries remain future work. Tape access is not proof of save completion.
 
-The exit is opt-in using job environment variables IBPM_HOST, IBPM_AGENT, IBPM_RUN_ID. Set these in the actual backup job before running BRMS. Values for agent/run ID and tape labels are restricted to a safe ASCII subset in this prototype; unsupported labels are dropped. Port is fixed at 5514. Timestamp is local IBM i time in RPG ISO format; the receiver currently preserves it as text. Sequence is a timestamp-derived provisional identifier, not a guaranteed monotonic counter across parallel jobs.
+## Testing
+CALL PGM(IBPM/SWTEST) PARM('192.0.2.10') tests transport directly. Replace the documentation address. The test program still takes an explicit host and fixed port; a registration-aware test command is future work.
 
-Inspect WRKREGINF EXITPNT(QIBM_A1A_TAPE_INF). On a disposable test partition only, after successful compilation and transport test, select an unused program number and register IBPM/IBPMEXIT for MEDI0100 using ADDEXITPGM. Remove only that exact registration with RMVEXITPGM. Never replace existing MSE or BRMS registrations. No automated registration is included.
-
-## Known gaps
-No IBM i compiler/runtime test has been performed. Verify RPG syntax, timestamp conversion, socket constants and parameter ABI on V7R3. Confirm actual exit invocation context and job environment visibility, restricted TCP/IP, no adverse save effects and rollback. No authentication, durable spool, phase instrumentation or native MSE replacement. Do not install in production.
+No IBM i compilation or runtime validation has been performed. Verify CCSID handling, registration lookup, system name fallback and restricted-state operation before production. Existing BRMS MSE registrations must remain untouched.
