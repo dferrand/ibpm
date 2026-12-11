@@ -2,6 +2,7 @@
 ctl-opt dftactgrp(*no) actgrp(*new);
 // IBM i 7.3 BRMS manual SC41-5345, pp. 391-392.
 // Input-only callback. No registration performed by build.
+// MEDI0100 input layout; preserve field order and binary sizes.
 dcl-ds mediaFormat qualified template;
   length int(10);
   operation char(1);
@@ -31,6 +32,7 @@ end-pr;
 dcl-s host char(15);
 dcl-s agent char(64);
 dcl-s port int(10);
+// Qualified identity of the job executing this callback.
 dcl-ds jobInfo psds qualified;
   name char(10) pos(244);
   user char(10) pos(254);
@@ -46,14 +48,17 @@ dcl-s json char(1024);
 dcl-s rc int(10);
 dcl-c allowed 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-';
 monitor;
+  // Report output tape access, not successful completion of a save.
   if header.length >= 300 and header.operation = 'O';
     cfg(host: port: agent: rc);
     if rc = 0;
+          // Provisional correlation key: qualified job and local date.
           runId = %trim(jobInfo.number) + '-' + %trim(jobInfo.user) + '-' + %trim(jobInfo.name) + '-' + %char(%date():*iso0);
           volume = %trim(header.volume);
           device = %trim(header.device);
           // Standard HDR1 file identifier; not necessarily a library name.
           label = %trim(%subst(header.hdr1: 5: 17));
+          // Restrict text to a safe subset before constructing JSON.
           if %trim(agent) <> '' and runId <> '' and
              %check(allowed: %trim(agent)) = 0 and
              %check(allowed: runId) = 0 and
@@ -73,6 +78,7 @@ monitor;
               '","number":"' + %trim(jobInfo.number) + '"}' +
               ',"volume":"' + volume + '","device":"' + device +
               '","fileLabel":"' + label + '"}';
+            // Delivery is best effort; do not retry inside the backup job.
             udp(host: port: json: rc);
           endif;
     endif;

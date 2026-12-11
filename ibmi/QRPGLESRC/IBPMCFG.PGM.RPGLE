@@ -1,11 +1,14 @@
 **free
 ctl-opt dftactgrp(*no) actgrp(*new);
+// Read collector settings from the registered exit program data (PGMDTA).
+// Return 0 on success, -1 on missing or invalid configuration.
 dcl-pi *n;
   host char(15);
   port int(10);
   agent char(64);
   result int(10);
 end-pi;
+// Standard IBM i API error-code receiver.
 dcl-ds err qualified inz;
   provided int(10) inz(16);
   available int(10);
@@ -30,6 +33,7 @@ dcl-pr status extpgm('QWCRSSTS');
   resetOption char(10) const;
   error likeds(err);
 end-pr;
+// Registration information receiver and individual entry layout.
 dcl-ds receiver qualified;
   returned int(10);
   available int(10);
@@ -77,6 +81,7 @@ agent = *blanks;
 port = 5514;
 result = -1;
 monitor;
+  // Follow continuation handles, with a bounded number of API calls.
   for pageIndex = 1 to 64;
     err.available = 0;
     retrieve(handle: receiver: %size(receiver): 'EXTI0200':
@@ -90,6 +95,7 @@ monitor;
       if offset < 36 or offset > receiver.returned - 72;
         return;
       endif;
+      // Locate our own registration; leave other exit programs untouched.
       ep = %addr(receiver) + offset;
       if entry.complete = '1' and entry.program = 'IBPMEXIT'
          and entry.library = 'IBPM';
@@ -117,6 +123,7 @@ monitor;
   if handle <> *blanks or found <> 1;
     return;
   endif;
+  // Parse semicolon-separated KEY=VALUE settings; reject duplicates.
   raw = %trim(raw);
   dow raw <> '';
     sep = %scan(';': raw);
@@ -165,6 +172,7 @@ monitor;
   if not hostSeen;
     return;
   endif;
+  // When AGENT is omitted, obtain the local system name.
   if agent = *blanks;
     err.available = 0;
     status(sys: %size(sys): 'SSTS0100': '*NO': err);

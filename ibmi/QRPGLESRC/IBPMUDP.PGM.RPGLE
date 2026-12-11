@@ -7,6 +7,7 @@ dcl-pi *n;
   payload char(1024) const;
   result int(10);
 end-pi;
+// Native ILE C socket interfaces; no PASE process is required.
 dcl-pr sock int(10) extproc('socket');
   family int(10) value;
   kind int(10) value;
@@ -31,6 +32,7 @@ end-pr;
 dcl-pr closeFd int(10) extproc('close');
   fd int(10) value;
 end-pr;
+// IPv4 destination address passed to sendto().
 dcl-ds dest qualified inz;
   family uns(5);
   port uns(5);
@@ -51,10 +53,12 @@ monitor;
     dest.address = inetAddr(%trim(host));
     dest.zero = *loval;
     if dest.address <> 4294967295 and dest.address <> 0;
+      // Convert job-CCSID JSON to UTF-8 and send only its actual bytes.
       utf8 = %trimr(payload);
       wire = utf8;
       fd = sock(2: 2: 0);
       if fd >= 0;
+        // Request nonblocking operation before sending the datagram.
         flags = fcntl(fd: 6);
         if flags >= 0;
           if %bitand(flags: 128) = 0;
@@ -74,6 +78,7 @@ monitor;
 on-error;
   result = -1;
 endmon;
+// Release the socket even when the send or configuration failed.
 if fd >= 0;
   monitor;
     rc = closeFd(fd);
