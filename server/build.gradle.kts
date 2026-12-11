@@ -18,3 +18,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 tasks.test { useJUnitPlatform() }
+
+tasks.bootJar {
+    archiveFileName.set("ibpm.jar")
+    from("../web/build") { into("BOOT-INF/classes/static") }
+}
