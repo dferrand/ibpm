@@ -54,7 +54,12 @@ monitor;
     if rc = 0;
           // Provisional correlation key: qualified job and local date.
           runId = %trim(jobInfo.number) + '-' + %trim(jobInfo.user) + '-' + %trim(jobInfo.name) + '-' + %char(%date():*iso0);
-          volume = %trim(header.volume);
+          // VOL1 positions 5-10 contain the six-character volume serial.
+          // Do not substitute the file identifier when VOL1 is unavailable.
+          volume = '';
+          if %subst(header.vol1:1:4) = 'VOL1';
+            volume = %trim(%subst(header.vol1:5:6));
+          endif;
           device = %trim(header.device);
           // Standard HDR1 file identifier; not necessarily a library name.
           label = %trim(%subst(header.hdr1: 5: 17));
