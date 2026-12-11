@@ -1,0 +1,5 @@
+server:
+  port: 8080
+ibpm:
+  udp-port: ${IBPM_UDP_PORT:5514}
+  udp-bind: ${IBPM_UDP_BIND:127.0.0.1}

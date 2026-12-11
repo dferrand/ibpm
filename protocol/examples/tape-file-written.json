@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "agent": "PROD400",
+  "runId": "demo-001",
+  "sequence": 42,
+  "timestamp": "2026-12-11T07:34:12Z",
+  "source": "SIMULATOR",
+  "event": "TAPE_FILE_WRITTEN",
+  "phase": "SAVLIB",
+  "library": "PRODDATA"
+}

@@ -1,0 +1,11 @@
+.DS_Store
+.idea/
+.vscode/
+**/build/
+**/.gradle/
+**/node_modules/
+**/.svelte-kit/
+**/dist/
+**/.logs/
+**/.evfevent/
+.env
