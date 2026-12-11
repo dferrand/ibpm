@@ -30,19 +30,40 @@ end-ds;
 dcl-ds info qualified;
   entryCount int(10);
   infoLength int(10);
-  startKey char(4);
-  endKey char(4);
+  startKey int(10);
+  endKey int(10);
   firstOffset int(10);
   completionType char(1);
   completionStatus char(1);
   completionMessage char(7);
 end-ds;
-// Retrieve only the fixed header via the native user space API.
+// BKUI0100 has a six-byte item type; BKUI0200 has four.
+dcl-ds item qualified;
+  nextOffset int(10);
+  entryLength int(10);
+  commandOffset int(10);
+  commandLength int(10);
+  entrySequence int(10);
+  itemName char(10);
+  itemType char(6);
+  aspDevice char(10);
+end-ds;
+dcl-ds item2 qualified;
+  nextOffset int(10);
+  entryLength int(10);
+  commandOffset int(10);
+  commandLength int(10);
+  entrySequence int(10);
+  itemName char(10);
+  itemType char(4);
+  aspDevice char(10);
+end-ds;
+// Retrieve bounded records via the native user space API.
 dcl-pr readSpace extpgm('QUSRTVUS');
   qualifiedName char(20) const;
   startPos int(10) const;
   dataLength int(10) const;
-  data likeds(info);
+  data pointer value;
   errorCode likeds(apiError);
 end-pr;
 dcl-ds jobInfo psds qualified;
@@ -59,7 +80,13 @@ dcl-s isoStamp char(26);
 dcl-s seq packed(20:0);
 dcl-s runId varchar(128);
 dcl-s eventName varchar(32);
-dcl-s extra varchar(200);
+dcl-s extra varchar(350);
+dcl-s baseJson varchar(800);
+dcl-s entryOffset int(10);
+dcl-s entryIndex int(10);
+dcl-s fixedSize int(10);
+dcl-s itemExtra varchar(300);
+dcl-s statusText varchar(24);
 dcl-s json char(1024);
 dcl-c allowed 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-#$@*';
 // Always continue processing and request the next callback.
@@ -73,21 +100,38 @@ monitor;
       clear info;
       apiError.available = 0;
       if spaceFormat = 'BKUI0100';
-        readSpace(spaceName:1:20:info:apiError);
+        readSpace(spaceName:1:20:%addr(info):apiError);
+        fixedSize = 46;
         eventName = 'CONTROL_GROUP_ITEMS_PROCESSED';
       else;
-        readSpace(spaceName:1:29:info:apiError);
-        // Report raw completion fields; do not infer success.
-        eventName = 'CONTROL_GROUP_COMPLETION';
+        readSpace(spaceName:1:29:%addr(info):apiError);
+        fixedSize = 44;
+        if info.completionType = 'C';
+          eventName = 'CONTROL_GROUP_COMPLETION';
+        else;
+          eventName = 'CONTROL_GROUP_ITEMS_PROCESSED';
+        endif;
       endif;
       if apiError.available = 0 and info.entryCount >= 0;
-        extra = ',"entryCount":' + %trim(%char(info.entryCount));
+        extra = ',"entryCount":' + %trim(%char(info.entryCount)) +
+          ',"startMessageKey":' + %trim(%char(info.startKey)) +
+          ',"endMessageKey":' + %trim(%char(info.endKey));
+        statusText = 'UNKNOWN';
         if spaceFormat = 'BKUI0200';
           if %check(allowed:info.completionType) = 0 and
              %check(allowed:info.completionStatus) = 0;
             extra += ',"completionType":"' + info.completionType +
                      '","completionStatus":"' + info.completionStatus + '"';
           endif;
+          select;
+          when info.completionStatus = 'N';
+            statusText = 'NORMAL';
+          when info.completionStatus = 'E';
+            statusText = 'ERRORS';
+          when info.completionStatus = 'F';
+            statusText = 'FAILED';
+          endsl;
+          extra += ',"status":"' + statusText + '"';
           if %trim(info.completionMessage) <> '' and
              %check(allowed:%trim(info.completionMessage)) = 0;
             extra += ',"completionMessage":"' +
@@ -113,6 +157,50 @@ monitor;
             '","user":"' + %trim(jobInfo.user) +
             '","number":"' + %trim(jobInfo.number) + '"}' + extra + '}';
           udp(host:port:json:rc);
+          // Keep the summary even if a subsequent entry cannot be read.
+          // Message keys are opaque four-byte values, sent as signed integers.
+          baseJson = %trimr(json);
+          entryOffset = info.firstOffset;
+          for entryIndex = 1 to %min(info.entryCount:1000);
+            if entryOffset < 20 or entryOffset > 16777216 - fixedSize;
+              leave;
+            endif;
+            clear item;
+            apiError.available = 0;
+            if spaceFormat = 'BKUI0100';
+              readSpace(spaceName:entryOffset + 1:fixedSize:%addr(item):apiError);
+            else;
+              if entryOffset < 29;
+                leave;
+              endif;
+              readSpace(spaceName:entryOffset + 1:fixedSize:%addr(item2):apiError);
+              item.nextOffset = item2.nextOffset;
+              item.entryLength = item2.entryLength;
+              item.entrySequence = item2.entrySequence;
+              item.itemName = item2.itemName;
+              item.itemType = item2.itemType;
+              item.aspDevice = item2.aspDevice;
+            endif;
+            if apiError.available <> 0 or item.entryLength < fixedSize;
+              leave;
+            endif;
+            if %check(allowed:%trim(item.itemName)) = 0 and
+               %check(allowed:%trim(item.itemType)) = 0 and
+               %check(allowed:%trim(item.aspDevice)) = 0;
+              itemExtra = ',"entryIndex":' + %trim(%char(entryIndex)) +
+                ',"entrySequence":' + %trim(%char(item.entrySequence)) +
+                ',"backupItem":"' + %trim(item.itemName) +
+                '","backupItemType":"' + %trim(item.itemType) +
+                '","aspDevice":"' + %trim(item.aspDevice) + '"';
+              json = %subst(baseJson:1:%len(baseJson)-1) + itemExtra + '}';
+              udp(host:port:json:rc);
+            endif;
+            // Offsets are relative to the user space origin.
+            if item.nextOffset <= entryOffset;
+              leave;
+            endif;
+            entryOffset = item.nextOffset;
+          endfor;
         endif;
       endif;
     endif;

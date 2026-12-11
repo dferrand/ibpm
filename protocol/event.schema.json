@@ -105,6 +105,30 @@
     "entryCount": {
       "type": "integer",
       "minimum": 0
+    },
+    "entryIndex": {
+      "type": "integer"
+    },
+    "entrySequence": {
+      "type": "integer"
+    },
+    "startMessageKey": {
+      "type": "integer"
+    },
+    "endMessageKey": {
+      "type": "integer"
+    },
+    "backupItem": {
+      "type": "string"
+    },
+    "backupItemType": {
+      "type": "string"
+    },
+    "aspDevice": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
     }
   },
   "allOf": [

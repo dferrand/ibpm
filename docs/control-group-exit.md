@@ -16,3 +16,5 @@ Test compilation, continuation, callback contents and authority on IBM i
 before enabling in the backup policy. No BRMS commands are called by the exit.
 
 Reference: https://www.ibm.com/docs/en/i/7.5.0?topic=services-control-group-exit-program
+
+Entry telemetry: each callback sends a summary and one event per decoded entry, sharing the callback sequence but distinguished by entryIndex. BKUI0100 uses a 46-byte fixed entry, BKUI0200 uses 44 bytes. Message keys preserve their raw four-byte bit pattern as signed integers; job log retrieval is deferred. BKUI0200 status N/E/F maps to NORMAL/ERRORS/FAILED; type C denotes group completion, B item completion. Entry traversal is capped at 1000 and assumes absolute next offsets; validate multi-entry callbacks on IBM i. No command text is transmitted.

@@ -32,7 +32,7 @@ class EventStore {
             node.path("timestamp").asText().isBlank() ||
             node.path("source").asText().isBlank() ||
             node.path("event").asText().isBlank()) return
-        val key = "${node.path("agent").asText()}:${node.path("runId").asText()}:${node.path("sequence").asText().trimStart('0').ifEmpty { "0" }}"
+        val key = "${node.path("agent").asText()}:${node.path("runId").asText()}:${node.path("sequence").asText().trimStart('0').ifEmpty { "0" }}:${node.path("entryIndex").asInt(0)}"
         if (!seen.add(key)) return
         if (seen.size > 2000) seen.remove(seen.first())
         val normalized = node.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
