@@ -13,8 +13,7 @@
     "@sveltejs/adapter-auto": "^6.0.0",
     "@sveltejs/vite-plugin-svelte": "^6.0.0",
     "svelte": "^5.0.0",
-    "carbon-components-svelte": "^0.89.0",
-    "@carbon/icons-svelte": "^13.0.0"
+    "carbon-components-svelte": "^0.89.0"
   },
   "devDependencies": {
     "vite": "^7.0.0",
