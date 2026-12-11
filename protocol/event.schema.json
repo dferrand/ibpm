@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "version",
+    "agent",
+    "runId",
+    "sequence",
+    "timestamp",
+    "source",
+    "event"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string"
+    },
+    "event": {
+      "type": "string"
+    },
+    "phase": {
+      "type": "string"
+    },
+    "library": {
+      "type": "string"
+    },
+    "job": {
+      "type": "object",
+      "required": [
+        "name",
+        "user",
+        "number"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "number": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "BRMS"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "required": [
+          "job"
+        ]
+      }
+    }
+  ]
+}

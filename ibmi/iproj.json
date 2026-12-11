@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0",
+  "description": "IBPM V7R3 free-format RPG agent",
+  "repository": "https://github.com/dferrand/ibpm",
+  "objlib": "IBPM",
+  "curlib": "IBPM",
+  "includePath": [],
+  "preUsrlibl": [],
+  "postUsrlibl": [],
+  "setIBMiEnvCmd": [],
+  "buildCommand": "/QOpenSys/pkgs/bin/makei build",
+  "buildObjectCommand": "/QOpenSys/pkgs/bin/makei b -t {object}",
+  "compileCommand": "/QOpenSys/pkgs/bin/makei c -f {filename}"
+}
