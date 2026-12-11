@@ -17,7 +17,8 @@ dcl-ds rtvc qualified template;
   proxyCount int(10);
 end-ds;
 dcl-pi *n;
-  header likeds(rtvc) const options(*varsize);
+  // Non-CONST permits pointer arithmetic; never write to caller storage.
+  header likeds(rtvc) options(*varsize);
 end-pi;
 dcl-pr cfg extpgm('IBPM/IBPMCFG');
   host char(15);
