@@ -57,7 +57,7 @@ dcl-s ep pointer;
 dcl-s handle char(16) inz(*blanks);
 dcl-s offset int(10);
 dcl-s i int(10);
-dcl-s page int(10);
+dcl-s pageIndex int(10);
 dcl-s found int(10);
 dcl-s raw varchar(2048);
 dcl-s token varchar(2048);
@@ -77,7 +77,7 @@ agent = *blanks;
 port = 5514;
 result = -1;
 monitor;
-  for page = 1 to 64;
+  for pageIndex = 1 to 64;
     err.available = 0;
     retrieve(handle: receiver: %size(receiver): 'EXTI0200':
       'QIBM_A1A_TAPE_INF': 'MEDI0100': -1: 0: err);
