@@ -6,7 +6,7 @@ dcl-pi *n;
   groupType char(4) const;
   spaceName char(20) const;
   spaceFormat char(8) const;
-  controlFormat char(8) const;
+  controlFormat char(8);
   action int(10);
 end-pi;
 dcl-pr cfg extpgm('IBPM/IBPMCFG');
@@ -63,9 +63,10 @@ dcl-s extra varchar(200);
 dcl-s json char(1024);
 dcl-c allowed 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-#$@*';
 // Always continue processing and request the next callback.
+controlFormat = 'CTLO0100';
 action = 1;
 monitor;
-  if controlFormat = 'CTLO0100' and groupType = '*BKU' and
+  if groupType = '*BKU' and
      (spaceFormat = 'BKUI0100' or spaceFormat = 'BKUI0200');
     cfg(host:port:agent:rc);
     if rc = 0 and %check(allowed:%trim(groupName)) = 0;
