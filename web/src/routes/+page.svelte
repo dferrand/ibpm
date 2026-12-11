@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Content, Header, HeaderName, Tile, Tag, DataTable } from 'carbon-components-svelte';
+  import { Content, Header, Tile, Tag, DataTable } from 'carbon-components-svelte';
   import 'carbon-components-svelte/css/g100.css';
   type Session = {
     id: string; agent: string; controlGroup: string; startedAt: string;
@@ -76,13 +76,11 @@
   }));
   const headers = [{ key: 'timestamp', value: 'Time' }, { key: 'agent', value: 'IBM i' },
     { key: 'job', value: 'Qualified job' }, { key: 'event', value: 'Event' }, { key: 'phase', value: 'File / Library' }, { key: 'volume', value: 'Volume' },
-    { key: 'device', value: 'Device' }, { key: 'fileSequence', value: 'Tape file #' }];
+    { key: 'device', value: 'Device' }, { key: 'fileSequence', value: 'Tape file #' }] as const;
 </script>
 
 <svelte:head><title>IBPM | Backup Progress Monitor</title></svelte:head>
-<Header company="IBM i" platformName="Backup Progress Monitor">
-  <HeaderName href="/" prefix="IBPM">Overview</HeaderName>
-</Header>
+<Header company="IBM i" platformName="Backup Progress Monitor" />
 <Content>
   <h1>IBM i backup activity</h1>
   <p>Observed backup activity and historical duration estimates.</p>
@@ -125,7 +123,7 @@
   {:else}<p>No completed or superseded sessions recorded.</p>{/if}
   <h2>Event log</h2>
   {#if rows.length}
-    <DataTable {headers} {rows} size="sm" />
+    <DataTable {headers} {rows} size="compact" />
   {:else}
     <p>No backup events received. Start the receiver and run the simulator.</p>
   {/if}
