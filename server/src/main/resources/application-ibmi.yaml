@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    url: ${IBPM_JDBC_URL:jdbc:db2:*local}
+    driver-class-name: com.ibm.db2.jdbc.app.DB2Driver
+    hikari:
+      schema: ${IBPM_DB_SCHEMA:IBPM}

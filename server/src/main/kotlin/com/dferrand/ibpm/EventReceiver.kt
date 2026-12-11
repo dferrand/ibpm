@@ -17,10 +17,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 @Service
-class EventStore {
-    private val events = ArrayDeque<JsonNode>()
+class EventStore(private val repository: EventRepository) {
     private val emitters = CopyOnWriteArrayList<SseEmitter>()
-    private val seen = LinkedHashSet<String>()
 
     @Synchronized
     fun add(node: JsonNode) {
@@ -32,21 +30,18 @@ class EventStore {
             node.path("timestamp").asText().isBlank() ||
             node.path("source").asText().isBlank() ||
             node.path("event").asText().isBlank()) return
-        val key = "${node.path("agent").asText()}:${node.path("runId").asText()}:${node.path("sequence").asText().trimStart('0').ifEmpty { "0" }}:${node.path("entryIndex").asInt(0)}"
-        if (!seen.add(key)) return
-        if (seen.size > 2000) seen.remove(seen.first())
         val normalized = node.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
         normalized.put("sequence", node.path("sequence").asText())
-        events.addFirst(normalized)
-        if (events.size > 500) events.removeLast()
+        if (!repository.insert(normalized)) return
         emitters.forEach { emitter ->
             try { emitter.send(SseEmitter.event().name("event").data(normalized)) }
             catch (_: Exception) { emitters.remove(emitter); emitter.complete() }
         }
     }
 
-    @Synchronized fun recent(): List<JsonNode> = events.toList()
-    @Synchronized fun systems(): List<String> = events.map { it.path("agent").asText() }.distinct()
+    @Synchronized fun recent(): List<JsonNode> = repository.recent()
+    @Synchronized fun systems(): List<String> = repository.systems()
+    fun sessions() = repository.sessions()
     fun stream(): SseEmitter {
         val emitter = SseEmitter(0L)
         emitters.add(emitter)
@@ -61,6 +56,8 @@ class EventStore {
 class EventController(private val store: EventStore) {
     @GetMapping("/events") fun events() = store.recent()
     @GetMapping("/systems") fun systems() = store.systems()
+    @GetMapping("/sessions") fun sessions() = repositorySessions()
+    private fun repositorySessions() = store.sessions()
     @GetMapping("/stream") fun stream() = store.stream()
 }
 
@@ -71,6 +68,7 @@ class UdpReceiver(
     @Value("\${ibpm.udp-port:5514}") private val port: Int,
     @Value("\${ibpm.udp-bind:127.0.0.1}") private val bind: String
 ) : SmartLifecycle {
+    private val logger = org.slf4j.LoggerFactory.getLogger(UdpReceiver::class.java)
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "ibpm-udp-receiver").apply { isDaemon = true }
     }
@@ -91,7 +89,7 @@ class UdpReceiver(
                         val node = mapper.readTree(packet.data, packet.offset, packet.length)
                         if (node.isObject) store.add(node)
                     }
-                } catch (_: Exception) { if (!running) break }
+                } catch (ex: Exception) { if (!running) break; logger.warn("Event receive or persistence failed", ex) }
             }
         }
     }

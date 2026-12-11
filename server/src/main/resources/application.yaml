@@ -3,3 +3,6 @@ server:
 ibpm:
   udp-port: ${IBPM_UDP_PORT:5514}
   udp-bind: ${IBPM_UDP_BIND:127.0.0.1}
+spring:
+  datasource:
+    url: ${IBPM_JDBC_URL:jdbc:h2:file:./data/ibpm;DB_CLOSE_ON_EXIT=FALSE}

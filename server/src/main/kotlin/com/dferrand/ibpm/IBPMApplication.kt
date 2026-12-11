@@ -7,5 +7,9 @@ import org.springframework.boot.runApplication
 class IBPMApplication
 
 fun main(args: Array<String>) {
-    runApplication<IBPMApplication>(*args)
+    val app = org.springframework.boot.SpringApplication(IBPMApplication::class.java)
+    if (System.getProperty("os.name").equals("OS/400", ignoreCase = true)) {
+        app.setAdditionalProfiles("ibmi")
+    }
+    app.run(*args)
 }
