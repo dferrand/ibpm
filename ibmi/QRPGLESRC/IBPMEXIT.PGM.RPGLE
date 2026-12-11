@@ -2,10 +2,7 @@
 ctl-opt dftactgrp(*no) actgrp(*new);
 // IBM i 7.3 BRMS manual SC41-5345, pp. 391-392.
 // Input-only callback. No registration performed by build.
-dcl-pi *n;
-  operational char(300) const options(*varsize);
-end-pi;
-dcl-ds header qualified based(p);
+dcl-ds mediaFormat qualified template;
   length int(10);
   operation char(1);
   volume char(17);
@@ -16,6 +13,9 @@ dcl-ds header qualified based(p);
   hdr2 char(80);
   reserved char(24);
 end-ds;
+dcl-pi *n;
+  header likeds(mediaFormat) const options(*varsize);
+end-pi;
 dcl-pr cfg extpgm('IBPM/IBPMCFG');
   host char(15);
   port int(10);
@@ -28,7 +28,6 @@ dcl-pr udp extpgm('IBPM/IBPMUDP');
   payload char(1024) const;
   result int(10);
 end-pr;
-dcl-s p pointer;
 dcl-s host char(15);
 dcl-s agent char(64);
 dcl-s port int(10);
@@ -47,7 +46,6 @@ dcl-s json char(1024);
 dcl-s rc int(10);
 dcl-c allowed 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-';
 monitor;
-  p = %addr(operational);
   if header.length >= 300 and header.operation = 'O';
     cfg(host: port: agent: rc);
     if rc = 0;
