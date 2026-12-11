@@ -37,7 +37,7 @@ dcl-ds info qualified;
   completionStatus char(1);
   completionMessage char(7);
 end-ds;
-// BKUI0100 has a six-byte item type; BKUI0200 has four.
+// BKUI0100 and BKUI0200 use a four-byte backup item type.
 dcl-ds item qualified;
   nextOffset int(10);
   entryLength int(10);
@@ -45,7 +45,7 @@ dcl-ds item qualified;
   commandLength int(10);
   entrySequence int(10);
   itemName char(10);
-  itemType char(6);
+  itemType char(4);
   aspDevice char(10);
 end-ds;
 dcl-ds item2 qualified;
@@ -73,7 +73,7 @@ dcl-ds jobInfo psds qualified;
 end-ds;
 // Raw receiver overlays preserve binary fields without conversion.
 dcl-s receiverPtr pointer;
-dcl-s receiver char(46) based(receiverPtr);
+dcl-s receiver char(44) based(receiverPtr);
 dcl-s host char(15);
 dcl-s agent char(64);
 dcl-s port int(10);
@@ -105,7 +105,7 @@ monitor;
       if spaceFormat = 'BKUI0100';
         receiverPtr = %addr(info);
         readSpace(spaceName:1:20:receiver:apiError);
-        fixedSize = 46;
+        fixedSize = 44;
         eventName = 'CONTROL_GROUP_ITEMS_PROCESSED';
       else;
         receiverPtr = %addr(info);
