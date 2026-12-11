@@ -37,10 +37,12 @@
   }
   $: rows = events.slice(0, 100).map((e, i) => ({
     id: String(i), timestamp: String(e.timestamp ?? ''), agent: String(e.agent ?? ''),
-    job: qualifiedJob(e.job), event: String(e.event ?? ''), phase: String(e.phase ?? e.library ?? '')
+    volume: String(e.volume ?? ''), device: String(e.device ?? ''), fileSequence: String(e.fileSequence ?? ''),
+    job: qualifiedJob(e.job), event: String(e.event ?? ''), phase: String(e.fileLabel ?? e.library ?? e.phase ?? '')
   }));
   const headers = [{ key: 'timestamp', value: 'Time' }, { key: 'agent', value: 'IBM i' },
-    { key: 'job', value: 'Qualified job' }, { key: 'event', value: 'Event' }, { key: 'phase', value: 'Phase / Library' }];
+    { key: 'job', value: 'Qualified job' }, { key: 'event', value: 'Event' }, { key: 'phase', value: 'File / Library' }, { key: 'volume', value: 'Volume' },
+    { key: 'device', value: 'Device' }, { key: 'fileSequence', value: 'Tape file #' }];
 </script>
 
 <svelte:head><title>IBPM | Backup Progress Monitor</title></svelte:head>

@@ -13,13 +13,20 @@ end-pr;
 dcl-s json char(1024);
 dcl-s rc int(10);
 dcl-s stamp timestamp;
+dcl-s isoStamp char(26);
 dcl-s seq packed(20:0);
 // Generate a synthetic event without invoking BRMS or reading PGMDTA.
 stamp = %timestamp();
-seq = %dec(%char(stamp:*iso0):20:0);
+            // ISO 8601 local time, without an assumed UTC offset.
+            isoStamp = %char(%date(stamp):*iso) + 'T' +
+              %xlate('.':':':%char(%time(stamp):*hms)) + '.' +
+              %subst(%char(stamp):21:6);
+seq = %dec(%char(%date(stamp):*iso0) +
+           %char(%time(stamp):*hms0) +
+           %subst(%char(stamp):21:6):20:0);
 json = '{"version":1,"agent":"IBMI-TEST","runId":"test",' +
-       '"sequence":' + %trim(%char(seq)) +
-       ',"timestamp":"' + %char(stamp:*iso) +
+       '"sequence":"' + %trim(%char(seq)) +
+       '","timestamp":"' + isoStamp +
        '","source":"AGENT","event":"AGENT_TEST"}';
 udp(host: 5514: json: rc);
 // Local send success does not acknowledge receipt by the collector.

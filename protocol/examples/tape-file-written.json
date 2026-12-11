@@ -2,15 +2,20 @@
   "version": 1,
   "agent": "PROD400",
   "runId": "demo-001",
-  "sequence": 42,
+  "sequence": "42",
   "timestamp": "2026-12-11T07:34:12Z",
   "source": "SIMULATOR",
-  "event": "TAPE_FILE_WRITTEN",
+  "event": "TAPE_FILE_ACCESS",
   "phase": "SAVLIB",
   "library": "PRODDATA",
   "job": {
     "name": "BACKUP",
     "user": "QSYSOPR",
     "number": "012345"
-  }
+  },
+  "volume": "XJ0243",
+  "device": "TAP01",
+  "fileLabel": "PRODDATA",
+  "fileSequence": "0001",
+  "fileSection": "0001"
 }

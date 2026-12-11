@@ -23,12 +23,13 @@
       "minLength": 1
     },
     "sequence": {
-      "type": "integer",
-      "minimum": 0
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
     },
     "timestamp": {
       "type": "string",
-      "format": "date-time"
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$",
+      "description": "ISO 8601; no offset means agent-local time."
     },
     "source": {
       "type": "string"
@@ -65,6 +66,23 @@
           "pattern": "^[0-9]{6}$"
         }
       }
+    },
+    "volume": {
+      "type": "string"
+    },
+    "device": {
+      "type": "string"
+    },
+    "fileLabel": {
+      "type": "string"
+    },
+    "fileSection": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$"
+    },
+    "fileSequence": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$"
     }
   },
   "allOf": [

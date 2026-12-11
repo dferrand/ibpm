@@ -7,11 +7,12 @@ from datetime import datetime, timezone
 
 event = {
     "version": 1, "agent": "SIM400", "runId": "simulation-001",
-    "sequence": int(datetime.now(timezone.utc).timestamp() * 1000),
+    "sequence": str(int(datetime.now(timezone.utc).timestamp() * 1000)),
     "timestamp": datetime.now(timezone.utc).isoformat(),
-    "source": "SIMULATOR", "event": "TAPE_FILE_WRITTEN",
+    "source": "SIMULATOR", "event": "TAPE_FILE_ACCESS",
     "job": {"name": "BACKUP", "user": "QSYSOPR", "number": "012345"},
-    "phase": "SAVLIB", "library": "DEMO"
+    "phase": "SAVLIB", "library": "DEMO", "fileLabel": "DEMO",
+    "volume": "SIM001", "device": "TAP01", "fileSequence": "0001", "fileSection": "0001"
 }
 host = os.getenv("IBPM_HOST", "127.0.0.1")
 port = int(os.getenv("IBPM_UDP_PORT", "5514"))

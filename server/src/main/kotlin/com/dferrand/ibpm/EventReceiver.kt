@@ -27,17 +27,20 @@ class EventStore {
         if (node.path("version").asInt() != 1 ||
             node.path("agent").asText().isBlank() ||
             node.path("runId").asText().isBlank() ||
-            !node.path("sequence").isIntegralNumber ||
+            !(node.path("sequence").isIntegralNumber || node.path("sequence").isTextual) ||
+            !node.path("sequence").asText().matches(Regex("[0-9]{1,20}")) ||
             node.path("timestamp").asText().isBlank() ||
             node.path("source").asText().isBlank() ||
             node.path("event").asText().isBlank()) return
-        val key = "${node.path("agent").asText()}:${node.path("runId").asText()}:${node.path("sequence").asLong()}"
+        val key = "${node.path("agent").asText()}:${node.path("runId").asText()}:${node.path("sequence").asText().trimStart('0').ifEmpty { "0" }}"
         if (!seen.add(key)) return
         if (seen.size > 2000) seen.remove(seen.first())
-        events.addFirst(node.deepCopy<JsonNode>())
+        val normalized = node.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
+        normalized.put("sequence", node.path("sequence").asText())
+        events.addFirst(normalized)
         if (events.size > 500) events.removeLast()
         emitters.forEach { emitter ->
-            try { emitter.send(SseEmitter.event().name("event").data(node)) }
+            try { emitter.send(SseEmitter.event().name("event").data(normalized)) }
             catch (_: Exception) { emitters.remove(emitter); emitter.complete() }
         }
     }

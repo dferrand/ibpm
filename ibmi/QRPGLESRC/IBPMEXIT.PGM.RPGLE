@@ -42,7 +42,11 @@ dcl-s runId varchar(128);
 dcl-s volume varchar(17);
 dcl-s device varchar(10);
 dcl-s label varchar(17);
+dcl-s fileSeq char(4);
+dcl-s fileSection char(4);
+dcl-s tapeMeta varchar(100);
 dcl-s stamp timestamp;
+dcl-s isoStamp char(26);
 dcl-s seq packed(20:0);
 dcl-s json char(1024);
 dcl-s rc int(10);
@@ -63,6 +67,17 @@ monitor;
           device = %trim(header.device);
           // Standard HDR1 file identifier; not necessarily a library name.
           label = %trim(%subst(header.hdr1: 5: 17));
+          // HDR1 file section and sequence numbers.
+          tapeMeta = '';
+          if %subst(header.hdr1:1:4) = 'HDR1';
+            fileSection = %subst(header.hdr1:28:4);
+            fileSeq = %subst(header.hdr1:32:4);
+            if %check('0123456789':fileSection) = 0 and
+               %check('0123456789':fileSeq) = 0;
+              tapeMeta = ',"fileSection":"' + fileSection +
+                         '","fileSequence":"' + fileSeq + '"';
+            endif;
+          endif;
           // Restrict text to a safe subset before constructing JSON.
           if %trim(agent) <> '' and runId <> '' and
              %check(allowed: %trim(agent)) = 0 and
@@ -71,18 +86,22 @@ monitor;
              %check(allowed: device) = 0 and
              %check(allowed: label) = 0;
             stamp = %timestamp();
+            // ISO 8601 local time, without an assumed UTC offset.
+            isoStamp = %char(%date(stamp):*iso) + 'T' +
+              %xlate('.':':':%char(%time(stamp):*hms)) + '.' +
+              %subst(%char(stamp):21:6);
             // Local timestamp as unique-ish sequence for this job/run.
             seq = %dec(%char(%date(stamp):*iso0) + %char(%time(stamp):*hms0) + %subst(%char(stamp):21:6):20:0);
             json = '{"version":1,"agent":"' + %trim(agent) +
               '","runId":"' + runId +
-              '","sequence":' + %trim(%char(seq)) +
-              ',"timestamp":"' + %char(stamp:*iso) +
+              '","sequence":"' + %trim(%char(seq)) +
+              '","timestamp":"' + isoStamp +
               '","source":"BRMS","event":"TAPE_FILE_ACCESS"' +
               ',"job":{"name":"' + %trim(jobInfo.name) +
               '","user":"' + %trim(jobInfo.user) +
               '","number":"' + %trim(jobInfo.number) + '"}' +
               ',"volume":"' + volume + '","device":"' + device +
-              '","fileLabel":"' + label + '"}';
+              '","fileLabel":"' + label + '"' + tapeMeta + '}';
             // Delivery is best effort; do not retry inside the backup job.
             udp(host: port: json: rc);
           endif;
