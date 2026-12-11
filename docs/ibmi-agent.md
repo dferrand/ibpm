@@ -19,3 +19,6 @@ The callback derives a provisional run identifier from qualified job identity an
 CALL PGM(IBPM/SWTEST) PARM('192.0.2.10') tests transport directly. Replace the documentation address. The test program still takes an explicit host and fixed port; a registration-aware test command is future work.
 
 No IBM i compilation or runtime validation has been performed. Verify CCSID handling, registration lookup, system name fallback and restricted-state operation before production. Existing BRMS MSE registrations must remain untouched.
+
+## Job identity
+BRMS notifications contain `job.name`, `job.user`, and `job.number` from the RPG PSDS (positions 244–269). The job number is a six-character string. The UI displays number/user/name. These identify the job executing the exit; confirm it is the backup job for each save method during runtime validation.

@@ -70,6 +70,9 @@ monitor;
               '","sequence":' + %trim(%char(seq)) +
               ',"timestamp":"' + %char(stamp:*iso) +
               '","source":"BRMS","event":"TAPE_FILE_ACCESS"' +
+              ',"job":{"name":"' + %trim(jobInfo.name) +
+              '","user":"' + %trim(jobInfo.user) +
+              '","number":"' + %trim(jobInfo.number) + '"}' +
               ',"volume":"' + volume + '","device":"' + device +
               '","fileLabel":"' + label + '"}';
             udp(host: port: json: rc);

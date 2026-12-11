@@ -29,12 +29,18 @@
     });
     return () => { active = false; stream.close(); };
   });
+  function qualifiedJob(value: unknown): string {
+    if (!value || typeof value !== 'object') return '';
+    const job = value as Record<string, unknown>;
+    return [job.number, job.user, job.name].every(v => typeof v === 'string' && v.length > 0)
+      ? [job.number, job.user, job.name].join('/') : '';
+  }
   $: rows = events.slice(0, 100).map((e, i) => ({
     id: String(i), timestamp: String(e.timestamp ?? ''), agent: String(e.agent ?? ''),
-    event: String(e.event ?? ''), phase: String(e.phase ?? e.library ?? '')
+    job: qualifiedJob(e.job), event: String(e.event ?? ''), phase: String(e.phase ?? e.library ?? '')
   }));
   const headers = [{ key: 'timestamp', value: 'Time' }, { key: 'agent', value: 'IBM i' },
-    { key: 'event', value: 'Event' }, { key: 'phase', value: 'Phase / Library' }];
+    { key: 'job', value: 'Qualified job' }, { key: 'event', value: 'Event' }, { key: 'phase', value: 'Phase / Library' }];
 </script>
 
 <svelte:head><title>IBPM | Backup Progress Monitor</title></svelte:head>

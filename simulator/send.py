@@ -10,6 +10,7 @@ event = {
     "sequence": int(datetime.now(timezone.utc).timestamp() * 1000),
     "timestamp": datetime.now(timezone.utc).isoformat(),
     "source": "SIMULATOR", "event": "TAPE_FILE_WRITTEN",
+    "job": {"name": "BACKUP", "user": "QSYSOPR", "number": "012345"},
     "phase": "SAVLIB", "library": "DEMO"
 }
 host = os.getenv("IBPM_HOST", "127.0.0.1")

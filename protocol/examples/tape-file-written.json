@@ -7,5 +7,10 @@
   "source": "SIMULATOR",
   "event": "TAPE_FILE_WRITTEN",
   "phase": "SAVLIB",
-  "library": "PRODDATA"
+  "library": "PRODDATA",
+  "job": {
+    "name": "BACKUP",
+    "user": "QSYSOPR",
+    "number": "012345"
+  }
 }
