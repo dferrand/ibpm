@@ -83,6 +83,28 @@
     "fileSequence": {
       "type": "string",
       "pattern": "^[0-9]{4}$"
+    },
+    "controlGroup": {
+      "type": "string"
+    },
+    "controlGroupType": {
+      "type": "string"
+    },
+    "exitFormat": {
+      "type": "string"
+    },
+    "completionType": {
+      "type": "string"
+    },
+    "completionStatus": {
+      "type": "string"
+    },
+    "completionMessage": {
+      "type": "string"
+    },
+    "entryCount": {
+      "type": "integer",
+      "minimum": 0
     }
   },
   "allOf": [
