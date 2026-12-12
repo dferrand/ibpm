@@ -45,8 +45,12 @@ dcl-s label varchar(17);
 dcl-s fileSeq char(4);
 dcl-s fileSection char(4);
 dcl-s tapeMeta varchar(100);
+dcl-pr utcClock extpgm('IBPM/IBPMUTC');
+  stamp timestamp;
+  result int(10);
+end-pr;
 dcl-s stamp timestamp;
-dcl-s isoStamp char(26);
+dcl-s isoStamp char(27);
 dcl-s seq packed(20:0);
 dcl-s json char(1024);
 dcl-s rc int(10);
@@ -56,8 +60,13 @@ monitor;
   if header.length >= 300 and header.operation = 'O';
     cfg(host: port: agent: rc);
     if rc = 0;
-          // Provisional correlation key: qualified job and local date.
-          runId = %trim(jobInfo.number) + '-' + %trim(jobInfo.user) + '-' + %trim(jobInfo.name) + '-' + %char(%date():*iso0);
+          utcClock(stamp:rc);
+          if rc <> 0;
+            *inlr = *on;
+            return;
+          endif;
+          // Provisional correlation key: qualified job and UTC date.
+          runId = %trim(jobInfo.number) + '-' + %trim(jobInfo.user) + '-' + %trim(jobInfo.name) + '-' + %char(%date(stamp):*iso0);
           // VOL1 positions 5-10 contain the six-character volume serial.
           // Do not substitute the file identifier when VOL1 is unavailable.
           volume = '';
@@ -85,12 +94,11 @@ monitor;
              %check(allowed: volume) = 0 and
              %check(allowed: device) = 0 and
              %check(allowed: label) = 0;
-            stamp = %timestamp();
-            // ISO 8601 local time, without an assumed UTC offset.
+            // ISO 8601 UTC.
             isoStamp = %char(%date(stamp):*iso) + 'T' +
               %xlate('.':':':%char(%time(stamp):*hms)) + '.' +
-              %subst(%char(stamp):21:6);
-            // Local timestamp as unique-ish sequence for this job/run.
+              %subst(%char(stamp):21:6) + 'Z';
+            // UTC timestamp as unique-ish sequence for this job/run.
             seq = %dec(%char(%date(stamp):*iso0) + %char(%time(stamp):*hms0) + %subst(%char(stamp):21:6):20:0);
             json = '{"version":1,"agent":"' + %trim(agent) +
               '","runId":"' + runId +

@@ -6,8 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Repository
 import jakarta.annotation.PostConstruct
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
+import java.time.Instant
 import java.time.Duration
 
 @Repository
@@ -72,6 +71,7 @@ internal fun correlate(events: List<JsonNode>): List<BackupSession> {
     val active = mutableMapOf<Pair<String,String>, BackupSession>()
     val entries = mutableMapOf<String, MutableSet<String>>()
     for (event in events) {
+        if (!isUtcTimestamp(event.path("timestamp").asText())) continue
         fun field(name: String) = event.path(name).asText()
         val runId = field("runId")
         val key = field("agent") to correlationIdentity(event)
@@ -107,8 +107,8 @@ internal fun correlate(events: List<JsonNode>): List<BackupSession> {
     // Comparable group history only. No claim that this is byte progress.
     for (session in sessions) {
         val history = sessions.filter { it.agent == session.agent && it.controlGroup == session.controlGroup &&
-            it.status == "NORMAL" && it.endedAt != null && it.endedAt!! < session.startedAt }
-            .sortedByDescending { it.endedAt }.take(10).mapNotNull { it.durationSeconds }.sorted()
+            it.status == "NORMAL" && it.endedAt != null && Instant.parse(it.endedAt!!) < Instant.parse(session.startedAt) }
+            .sortedByDescending { Instant.parse(it.endedAt!!) }.take(10).mapNotNull { it.durationSeconds }.sorted()
         session.historicalSamples = history.size
         if (history.size >= 3) {
             val middle = history.size / 2
@@ -116,7 +116,7 @@ internal fun correlate(events: List<JsonNode>): List<BackupSession> {
                 else (history[middle - 1] + history[middle]) / 2
         }
     }
-    return sessions.sortedByDescending { it.startedAt }
+    return sessions.sortedByDescending { Instant.parse(it.startedAt) }
 }
 
 // Only normalize the native job/date identifier when all job fields
@@ -138,8 +138,10 @@ private fun correlationIdentity(event: JsonNode): String {
     return "job:$number/$user/$name"
 }
 
+internal fun isUtcTimestamp(value: String): Boolean =
+    value.endsWith("Z") && runCatching { Instant.parse(value) }.isSuccess
+
 private fun elapsed(start: String, end: String): Double? {
-    val duration = runCatching { Duration.between(OffsetDateTime.parse(start), OffsetDateTime.parse(end)) }
-        .recoverCatching { Duration.between(LocalDateTime.parse(start), LocalDateTime.parse(end)) }.getOrNull()
+    val duration = runCatching { Duration.between(Instant.parse(start), Instant.parse(end)) }.getOrNull()
     return duration?.takeUnless { it.isNegative }?.let { it.seconds + it.nano / 1e9 }
 }

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class SessionCorrelationTest {
     private val mapper = jacksonObjectMapper()
     private fun event(seq: Int, type: String, time: String, extra: String = ""): JsonNode =
-        mapper.readTree("""{"agent":"A","runId":"R","sequence":"$seq","controlGroup":"NIGHTLY","timestamp":"2026-12-11T$time","event":"$type"$extra}""")
+        mapper.readTree("""{"agent":"A","runId":"R","sequence":"$seq","controlGroup":"NIGHTLY","timestamp":"2026-12-11T${time}Z","event":"$type"$extra}""")
 
     @Test fun repeatedRunsAndEntryDetails() {
         val sessions = correlate(listOf(
@@ -50,7 +50,7 @@ class SessionCorrelationTest {
     private fun native(seq: Int, type: String, timestamp: String, number: String = "123456",
                        extra: String = "", agent: String = "A"): JsonNode {
         val date = timestamp.take(10).replace("-", "")
-        return mapper.readTree("""{"agent":"$agent","runId":"$number-USER-JOB-$date","job":{"number":"$number","user":"USER","name":"JOB"},"sequence":"$seq","controlGroup":"NIGHTLY","timestamp":"$timestamp","event":"$type"$extra}""")
+        return mapper.readTree("""{"agent":"$agent","runId":"$number-USER-JOB-$date","job":{"number":"$number","user":"USER","name":"JOB"},"sequence":"$seq","controlGroup":"NIGHTLY","timestamp":"${timestamp}Z","event":"$type"$extra}""")
     }
 
     @Test fun crossesMidnightWithoutChangingSessionId() {
@@ -87,5 +87,10 @@ class SessionCorrelationTest {
         ))
         assertEquals("INCOMPLETE", sessions[1].status)
         assertEquals("RUNNING", sessions[0].status)
+    }
+    @Test fun rejectsAmbiguousTime() {
+        assertFalse(isUtcTimestamp("2026-12-11T01:00:00"))
+        assertFalse(isUtcTimestamp("2026-12-11T01:00:00+01:00"))
+        assertTrue(isUtcTimestamp("2026-12-11T01:00:00.123456Z"))
     }
 }

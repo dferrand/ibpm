@@ -12,15 +12,24 @@ dcl-pr udp extpgm('IBPM/IBPMUDP');
 end-pr;
 dcl-s json char(1024);
 dcl-s rc int(10);
+dcl-pr utcClock extpgm('IBPM/IBPMUTC');
+  stamp timestamp;
+  result int(10);
+end-pr;
 dcl-s stamp timestamp;
-dcl-s isoStamp char(26);
+dcl-s isoStamp char(27);
 dcl-s seq packed(20:0);
 // Generate a synthetic event without invoking BRMS or reading PGMDTA.
-stamp = %timestamp();
-            // ISO 8601 local time, without an assumed UTC offset.
+utcClock(stamp:rc);
+            if rc <> 0;
+              dsply 'IBPM UTC clock failed';
+              *inlr = *on;
+              return;
+            endif;
+            // ISO 8601 UTC.
             isoStamp = %char(%date(stamp):*iso) + 'T' +
               %xlate('.':':':%char(%time(stamp):*hms)) + '.' +
-              %subst(%char(stamp):21:6);
+              %subst(%char(stamp):21:6) + 'Z';
 seq = %dec(%char(%date(stamp):*iso0) +
            %char(%time(stamp):*hms0) +
            %subst(%char(stamp):21:6):20:0);

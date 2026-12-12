@@ -17,11 +17,15 @@ The initial implementation scans all history per sessions request; no retention
 or materialized projections yet. Median of up to ten prior normal runs (minimum
 three) is an estimated total duration, not measured progress. Backup activity
 is not yet captured, so mixed full/incremental histories can distort estimates.
-No live ETA percentage is returned. Native agent unchanged.
+No live ETA percentage is returned. 
 
 H2 and Db2 use common SQL; Db2 deployment and driver visibility need validation
 on IBM i. No schema migration framework yet; this is schema version one.
 
 ## Cross-midnight correlation
 
-Events are replayed in agent/sequence/entry order. Native run IDs matching the qualified job and event date are correlated by agent and qualified job, not date. Session IDs and stored payloads retain the original start run ID. Other run IDs remain opaque. A new start supersedes an unfinished session for the same identity. Missing start/completion events and reuse of qualified job identities cannot always be distinguished; local timestamps also cannot resolve daylight-saving ambiguity. No database migration is required.
+Events are replayed in agent/sequence/entry order. Native run IDs matching the qualified job and event date are correlated by agent and qualified job, not date. Session IDs and stored payloads retain the original start run ID. Other run IDs remain opaque. A new start supersedes an unfinished session for the same identity. Missing start/completion events and reuse of qualified job identities cannot always be distinguished. No database migration is required.
+
+## UTC timestamps
+
+All new events must carry ISO 8601 UTC timestamps ending in Z. The native agent uses IBPMUTC and the system UTC clock (gettimeofday); sequence and run date come from the same reading. The collector rejects new local timestamps and ignores legacy non-UTC events during session reconstruction. No migration is performed. For a clean test environment, stop the collector and explicitly delete test rows from IBPM_EVENT before restarting. The dashboard displays browser-local time. The clock is wall time, not monotonic; synchronize partition clocks.

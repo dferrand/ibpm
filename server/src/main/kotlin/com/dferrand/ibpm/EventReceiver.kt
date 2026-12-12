@@ -32,7 +32,7 @@ class EventStore(private val repository: EventRepository) {
             node.path("runId").asText().isBlank() ||
             !(node.path("sequence").isIntegralNumber || node.path("sequence").isTextual) ||
             !node.path("sequence").asText().matches(Regex("[0-9]{1,20}")) ||
-            node.path("timestamp").asText().isBlank() ||
+            !isUtcTimestamp(node.path("timestamp").asText()) ||
             node.path("source").asText().isBlank() ||
             node.path("event").asText().isBlank()) return IngestResult.INVALID
         val normalized = node.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()

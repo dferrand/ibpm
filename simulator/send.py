@@ -5,10 +5,11 @@ import os
 import socket
 from datetime import datetime, timezone
 
+now = datetime.now(timezone.utc)
 event = {
     "version": 1, "agent": "SIM400", "runId": "simulation-001",
-    "sequence": str(int(datetime.now(timezone.utc).timestamp() * 1000)),
-    "timestamp": datetime.now(timezone.utc).isoformat(),
+    "sequence": now.strftime("%Y%m%d%H%M%S%f"),
+    "timestamp": now.isoformat().replace("+00:00", "Z"),
     "source": "SIMULATOR", "event": "TAPE_FILE_ACCESS",
     "job": {"name": "BACKUP", "user": "QSYSOPR", "number": "012345"},
     "phase": "SAVLIB", "library": "DEMO", "fileLabel": "DEMO",

@@ -78,8 +78,12 @@ dcl-s host char(15);
 dcl-s agent char(64);
 dcl-s port int(10);
 dcl-s rc int(10);
+dcl-pr utcClock extpgm('IBPM/IBPMUTC');
+  stamp timestamp;
+  result int(10);
+end-pr;
 dcl-s stamp timestamp;
-dcl-s isoStamp char(26);
+dcl-s isoStamp char(27);
 dcl-s seq packed(20:0);
 dcl-s runId varchar(128);
 dcl-s eventName varchar(32);
@@ -143,12 +147,16 @@ monitor;
                      %trim(info.completionMessage) + '"';
           endif;
         endif;
-        stamp = %timestamp();
+        utcClock(stamp:rc);
+            if rc <> 0;
+              *inlr = *on;
+              return;
+            endif;
         runId = %trim(jobInfo.number) + '-' + %trim(jobInfo.user) +
           '-' + %trim(jobInfo.name) + '-' + %char(%date(stamp):*iso0);
         isoStamp = %char(%date(stamp):*iso) + 'T' +
           %xlate('.':':':%char(%time(stamp):*hms)) + '.' +
-          %subst(%char(stamp):21:6);
+          %subst(%char(stamp):21:6) + 'Z';
         seq = %dec(%char(%date(stamp):*iso0) +
           %char(%time(stamp):*hms0) + %subst(%char(stamp):21:6):20:0);
         if %check(allowed:runId) = 0;

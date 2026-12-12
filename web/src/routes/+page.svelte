@@ -16,6 +16,10 @@
   $: visible = sessions.filter(s => !selectedSystem || s.agent === selectedSystem);
   $: running = visible.filter(s => s.status === 'RUNNING');
   $: history = visible.filter(s => s.status !== 'RUNNING');
+  function localTime(value: string): string {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  }
   function duration(seconds: number | null): string {
     if (seconds === null || !Number.isFinite(seconds)) return 'Unknown';
     const n = Math.max(0, Math.round(seconds));
@@ -70,7 +74,7 @@
       ? [job.number, job.user, job.name].join('/') : '';
   }
   $: rows = events.filter(e => !selectedSystem || e.agent === selectedSystem).slice(0, 100).map((e, i) => ({
-    id: String(i), timestamp: String(e.timestamp ?? ''), agent: String(e.agent ?? ''),
+    id: String(i), timestamp: localTime(String(e.timestamp ?? '')), agent: String(e.agent ?? ''),
     volume: String(e.volume ?? ''), device: String(e.device ?? ''), fileSequence: String(e.fileSequence ?? ''),
     job: qualifiedJob(e.job), event: String(e.event ?? ''), phase: String(e.fileLabel ?? e.library ?? e.phase ?? '')
   }));
@@ -101,7 +105,7 @@
         <Tag type="blue">Start observed</Tag>
         <h2>{session.agent} / {session.controlGroup}</h2>
         <dl>
-          <dt>Started (agent time)</dt><dd>{session.startedAt}</dd>
+          <dt>Started (local time)</dt><dd>{localTime(session.startedAt)}</dd>
           <dt>Last observed tape file</dt><dd>{session.lastFile || 'Not yet observed'}</dd>
           <dt>Volume / device</dt><dd>{session.volume || '—'} / {session.device || '—'}</dd>
           <dt>Entries processed</dt><dd>{session.completedEntries}</dd>
@@ -114,9 +118,9 @@
   </div>
   <h2>Backup history</h2>
   {#if history.length}
-    <div class="scroll"><table><thead><tr><th>System</th><th>Control group</th><th>Started (agent time)</th><th>Status</th><th>Duration</th><th>Entries</th></tr></thead>
+    <div class="scroll"><table><thead><tr><th>System</th><th>Control group</th><th>Started (local time)</th><th>Status</th><th>Duration</th><th>Entries</th></tr></thead>
       <tbody>{#each history.slice(0,100) as session (session.id)}
-        <tr><td>{session.agent}</td><td>{session.controlGroup}</td><td>{session.startedAt}</td>
+        <tr><td>{session.agent}</td><td>{session.controlGroup}</td><td>{localTime(session.startedAt)}</td>
           <td><Tag type={session.status === 'NORMAL' ? 'green' : 'gray'}>{session.status}</Tag></td>
           <td>{duration(session.durationSeconds)}</td><td>{session.completedEntries}</td></tr>
       {/each}</tbody></table></div>
