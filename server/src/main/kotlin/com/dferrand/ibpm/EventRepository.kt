@@ -52,7 +52,7 @@ class EventRepository(private val jdbc: JdbcTemplate, private val mapper: Object
     // This initial implementation reads history on demand; optimize with
     // materialized session tables when volume warrants it.
     fun sessions(): List<BackupSession> {
-        val events = jdbc.query("SELECT PAYLOAD FROM IBPM_EVENT ORDER BY AGENT,RUN_ID,EVENT_SEQ,ENTRY_IDX") { rs, _ ->
+        val events = jdbc.query("SELECT PAYLOAD FROM IBPM_EVENT ORDER BY AGENT,EVENT_SEQ,ENTRY_IDX,RUN_ID") { rs, _ ->
             mapper.readTree(rs.getString(1))
         }
         return correlate(events)
@@ -73,13 +73,14 @@ internal fun correlate(events: List<JsonNode>): List<BackupSession> {
     val entries = mutableMapOf<String, MutableSet<String>>()
     for (event in events) {
         fun field(name: String) = event.path(name).asText()
-        val key = field("agent") to field("runId")
+        val runId = field("runId")
+        val key = field("agent") to correlationIdentity(event)
         val group = field("controlGroup")
         when (field("event")) {
             "CONTROL_GROUP_START" -> {
                 active.remove(key)?.status = "INCOMPLETE"
-                val id = key.first + ":" + key.second + ":" + field("sequence").toBigDecimal().toPlainString()
-                val session = BackupSession(id, key.first, key.second, group, field("timestamp"))
+                val id = key.first + ":" + runId + ":" + field("sequence").toBigDecimal().toPlainString()
+                val session = BackupSession(id, key.first, runId, group, field("timestamp"))
                 sessions.add(session)
                 active[key] = session
             }
@@ -116,6 +117,25 @@ internal fun correlate(events: List<JsonNode>): List<BackupSession> {
         }
     }
     return sessions.sortedByDescending { it.startedAt }
+}
+
+// Only normalize the native job/date identifier when all job fields
+// agree with it. Opaque simulator or third-party run IDs remain unchanged.
+private fun correlationIdentity(event: JsonNode): String {
+    val runId = event.path("runId").asText()
+    val job = event.path("job")
+    val number = job.path("number").asText()
+    val user = job.path("user").asText()
+    val name = job.path("name").asText()
+    if (!number.matches(Regex("[0-9]{6}")) || user.isBlank() || name.isBlank())
+        return "run:$runId"
+    val prefix = "$number-$user-$name-"
+    if (!runId.startsWith(prefix)) return "run:$runId"
+    val date = runId.removePrefix(prefix)
+    if (!date.matches(Regex("[0-9]{8}"))) return "run:$runId"
+    val timestampDate = event.path("timestamp").asText().take(10).replace("-", "")
+    if (date != timestampDate) return "run:$runId"
+    return "job:$number/$user/$name"
 }
 
 private fun elapsed(start: String, end: String): Double? {

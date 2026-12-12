@@ -21,3 +21,7 @@ No live ETA percentage is returned. Native agent unchanged.
 
 H2 and Db2 use common SQL; Db2 deployment and driver visibility need validation
 on IBM i. No schema migration framework yet; this is schema version one.
+
+## Cross-midnight correlation
+
+Events are replayed in agent/sequence/entry order. Native run IDs matching the qualified job and event date are correlated by agent and qualified job, not date. Session IDs and stored payloads retain the original start run ID. Other run IDs remain opaque. A new start supersedes an unfinished session for the same identity. Missing start/completion events and reuse of qualified job identities cannot always be distinguished; local timestamps also cannot resolve daylight-saving ambiguity. No database migration is required.

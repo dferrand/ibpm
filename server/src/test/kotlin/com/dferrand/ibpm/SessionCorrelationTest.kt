@@ -46,4 +46,46 @@ class SessionCorrelationTest {
         assertEquals(20.0,sessions[0].estimatedTotalSeconds)
         assertNull(sessions[1].estimatedTotalSeconds)
     }
+
+    private fun native(seq: Int, type: String, timestamp: String, number: String = "123456",
+                       extra: String = "", agent: String = "A"): JsonNode {
+        val date = timestamp.take(10).replace("-", "")
+        return mapper.readTree("""{"agent":"$agent","runId":"$number-USER-JOB-$date","job":{"number":"$number","user":"USER","name":"JOB"},"sequence":"$seq","controlGroup":"NIGHTLY","timestamp":"$timestamp","event":"$type"$extra}""")
+    }
+
+    @Test fun crossesMidnightWithoutChangingSessionId() {
+        val sessions = correlate(listOf(
+            native(1,"CONTROL_GROUP_START","2026-12-11T23:00:00"),
+            native(2,"TAPE_FILE_ACCESS","2026-12-12T00:01:00", extra = ",\"fileLabel\":\"LIB\",\"volume\":\"VOL001\""),
+            native(3,"CONTROL_GROUP_ITEMS_PROCESSED","2026-12-12T01:00:00", extra = ""","entryIndex":1,"entrySequence":10"""),
+            native(4,"CONTROL_GROUP_COMPLETION","2026-12-12T04:00:00", extra = ",\"status\":\"NORMAL\"")
+        ))
+        val session = sessions.single()
+        assertEquals("A:123456-USER-JOB-20261211:1", session.id)
+        assertEquals("NORMAL", session.status)
+        assertEquals(18000.0, session.durationSeconds)
+        assertEquals("LIB", session.lastFile)
+        assertEquals(1, session.completedEntries)
+    }
+
+    @Test fun isolatesJobsAndAgentsAcrossMidnight() {
+        val sessions = correlate(listOf(
+            native(1,"CONTROL_GROUP_START","2026-12-11T23:00:00"),
+            native(2,"CONTROL_GROUP_START","2026-12-11T23:01:00", number = "654321"),
+            native(3,"CONTROL_GROUP_START","2026-12-11T23:02:00", agent = "B"),
+            native(4,"CONTROL_GROUP_COMPLETION","2026-12-12T01:00:00", extra = ",\"status\":\"NORMAL\"")
+        ))
+        assertEquals(3, sessions.size)
+        assertEquals(1, sessions.count { it.status == "NORMAL" })
+        assertEquals(2, sessions.count { it.status == "RUNNING" })
+    }
+
+    @Test fun nextStartSupersedesUnfinishedJobAcrossMidnight() {
+        val sessions = correlate(listOf(
+            native(1,"CONTROL_GROUP_START","2026-12-11T23:00:00"),
+            native(2,"CONTROL_GROUP_START","2026-12-12T01:00:00")
+        ))
+        assertEquals("INCOMPLETE", sessions[1].status)
+        assertEquals("RUNNING", sessions[0].status)
+    }
 }
