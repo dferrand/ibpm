@@ -6,3 +6,9 @@ ibpm:
 spring:
   datasource:
     url: ${IBPM_JDBC_URL:jdbc:h2:file:./data/ibpm;DB_CLOSE_ON_EXIT=FALSE}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
