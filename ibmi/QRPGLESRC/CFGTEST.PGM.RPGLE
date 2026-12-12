@@ -1,0 +1,22 @@
+**free
+ctl-opt dftactgrp(*no) actgrp(*new);
+dcl-pr cfg extpgm('IBPMCFG');
+  host char(15);
+  port int(10);
+  agent char(64);
+  result int(10);
+end-pr;
+dcl-s host char(15);
+dcl-s port int(10);
+dcl-s agent char(64);
+dcl-s rc int(10);
+cfg(host:port:agent:rc);
+dsply ('RC: ' + %char(rc));
+dsply ('HOST: ' + %trim(host));
+dsply ('PORT: ' + %char(port));
+dsply ('AGENT: ' + %subst(agent:1:40));
+if %len(%trimr(agent)) > 40;
+  dsply ('AGENT continued: ' + %trimr(%subst(agent:41)));
+endif;
+*inlr = *on;
+return;

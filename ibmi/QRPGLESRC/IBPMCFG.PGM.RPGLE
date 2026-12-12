@@ -1,7 +1,7 @@
 **free
-ctl-opt dftactgrp(*no) actgrp(*new);
+ctl-opt dftactgrp(*no) actgrp(*new) bnddir('QC2LE');
 // Read collector settings from the registered exit program data (PGMDTA).
-// Return 0 on success, -1 on missing or invalid configuration.
+// Return 0 on success; negative codes identify the failing stage.
 dcl-pi *n;
   host char(15);
   port int(10);
@@ -73,16 +73,38 @@ dcl-s sys char(80);
 dcl-s hostSeen ind;
 dcl-s portSeen ind;
 dcl-s agentSeen ind;
-dcl-s valid ind inz(*on);
+dcl-ds codeSpec qualified template;
+  ccsid int(10);
+  reserved char(28);
+end-ds;
+dcl-ds convDesc qualified template;
+  rc int(10);
+  opaque int(10) dim(12);
+end-ds;
+dcl-pr openConv likeds(convDesc) extproc('QtqIconvOpen');
+  target likeds(codeSpec) const;
+  source likeds(codeSpec) const;
+end-pr;
+dcl-pr convert int(10) extproc('iconv');
+  descriptor likeds(convDesc) value;
+  inPtr pointer;
+  inLeft uns(10);
+  outPtr pointer;
+  outLeft uns(10);
+end-pr;
+dcl-pr closeConv int(10) extproc('iconv_close');
+  descriptor likeds(convDesc) value;
+end-pr;
 dcl-c digits '0123456789';
 dcl-c names 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-';
 host = *blanks;
 agent = *blanks;
 port = 5514;
-result = -1;
+result = -10;
 monitor;
   // Follow continuation handles, with a bounded number of API calls.
   for pageIndex = 1 to 64;
+    result = -10;
     err.available = 0;
     retrieve(handle: receiver: %size(receiver): 'EXTI0200':
       'QIBM_A1A_TAPE_INF': 'MEDI0100': -1: 0: err);
@@ -90,6 +112,7 @@ monitor;
        receiver.returned > %size(receiver);
       return;
     endif;
+    result = -11;
     offset = receiver.first;
     for i = 1 to receiver.count;
       if offset < 36 or offset > receiver.returned - 72;
@@ -99,19 +122,21 @@ monitor;
       ep = %addr(receiver) + offset;
       if entry.complete = '1' and entry.program = 'IBPMEXIT'
          and entry.library = 'IBPM';
+        result = -12;
         found += 1;
         if found > 1 or entry.dataLength < 1 or
            entry.dataLength > 2048 or entry.dataOffset < 36 or
            entry.dataOffset > receiver.returned - entry.dataLength;
           return;
         endif;
-        // Initial implementation supports explicitly registered CCSID 37.
-        // Convert from fixed EBCDIC 37 to the job CCSID using RPG assignment.
-        if entry.ccsid <> 37;
+        result = -13;
+        if entry.ccsid <= 0 or entry.ccsid = 65535;
           return;
         endif;
-        raw = decode37(%subst(receiver: entry.dataOffset + 1:
-                             entry.dataLength));
+        if not decodeData(%addr(receiver) + entry.dataOffset:
+                          entry.dataLength: entry.ccsid: raw);
+          return;
+        endif;
       endif;
       offset = entry.nextOffset;
     endfor;
@@ -120,10 +145,12 @@ monitor;
       leave;
     endif;
   endfor;
+  result = -14;
   if handle <> *blanks or found <> 1;
     return;
   endif;
   // Parse semicolon-separated KEY=VALUE settings; reject duplicates.
+  result = -15;
   raw = %trim(raw);
   dow raw <> '';
     sep = %scan(';': raw);
@@ -169,10 +196,12 @@ monitor;
       return;
     endsl;
   enddo;
+  result = -16;
   if not hostSeen;
     return;
   endif;
   // When AGENT is omitted, obtain the local system name.
+  result = -17;
   if agent = *blanks;
     err.available = 0;
     status(sys: %size(sys): 'SSTS0100': '*NO': err);
@@ -185,19 +214,58 @@ monitor;
     result = 0;
   endif;
 on-error;
-  result = -1;
+  result = -99;
 endmon;
 *inlr = *on;
 return;
 
-dcl-proc decode37;
-  dcl-pi *n varchar(2048);
-    input varchar(2048) const;
+// Convert directly from the registered bytes to UTF-8, then let RPG
+// convert the explicitly tagged UTF-8 field to its native character CCSID.
+dcl-proc decodeData;
+  dcl-pi *n ind;
+    inputPtr pointer value;
+    inputLen int(10) value;
+    sourceCcsid int(10) value;
+    output varchar(2048);
   end-pi;
-  dcl-s encoded char(2048) ccsid(37);
-  dcl-s bytes char(2048) ccsid(*hex);
-  // Copy raw bytes without conversion, then convert to job CCSID.
-  bytes = input;
-  %subst(encoded:1:%len(input)) = %subst(bytes:1:%len(input));
-  return %trim(encoded);
+  dcl-ds src likeds(codeSpec) inz;
+  dcl-ds dst likeds(codeSpec) inz;
+  dcl-ds cd likeds(convDesc);
+  dcl-s buffer char(8192) ccsid(1208);
+  dcl-s inPtr pointer;
+  dcl-s outPtr pointer;
+  dcl-s inLeft uns(10);
+  dcl-s outLeft uns(10);
+  dcl-s rc int(10);
+  dcl-s closeRc int(10);
+  dcl-s opened ind inz(*off);
+  monitor;
+    src.ccsid = sourceCcsid;
+    src.reserved = *allx'00';
+    dst.ccsid = 1208;
+    dst.reserved = *allx'00';
+    cd = openConv(dst:src);
+    if cd.rc = -1;
+      return *off;
+    endif;
+    opened = *on;
+    inPtr = inputPtr;
+    outPtr = %addr(buffer);
+    inLeft = inputLen;
+    outLeft = %size(buffer);
+    rc = convert(cd:inPtr:inLeft:outPtr:outLeft);
+    closeRc = closeConv(cd);
+    opened = *off;
+    if rc <> 0 or closeRc <> 0 or inLeft <> 0 or
+       outLeft >= %size(buffer);
+      return *off;
+    endif;
+    output = %subst(buffer:1:%size(buffer)-outLeft);
+    return *on;
+  on-error;
+    if opened;
+      closeRc = closeConv(cd);
+    endif;
+    return *off;
+  endmon;
 end-proc;
